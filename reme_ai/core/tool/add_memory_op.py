@@ -18,7 +18,7 @@ class AddMemoryOp(BaseMemoryToolOp):
     This operation supports both single and multiple memory addition modes,
     controlled by the `enable_multiple` parameter inherited from BaseMemoryToolOp.
     """
-
+    file_path: str = __file__
     def __init__(self, add_metadata: bool = True, **kwargs):
         super().__init__(**kwargs)
         self.add_metadata: bool = add_metadata

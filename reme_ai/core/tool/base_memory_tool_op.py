@@ -17,7 +17,7 @@ class BaseMemoryToolOp(BaseAsyncToolOp, ABC):
     This abstract base class provides common functionality for memory-related tools,
     including configuration handling, workspace identification, and tool call construction.
     """
-
+    file_path: str = __file__
     def __init__(self,
                  enable_multiple: bool = True,
                  enable_thinking_params: bool = False,

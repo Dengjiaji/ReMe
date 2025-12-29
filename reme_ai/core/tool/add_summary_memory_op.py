@@ -17,7 +17,7 @@ class AddSummaryMemoryOp(AddMemoryOp):
     The external LLM summarizes the provided context and calls this tool with
     the summary_memory parameter to store the summarized content.
     """
-
+    file_path: str = __file__
     def __init__(self, **kwargs):
         # Force enable_multiple to False
         kwargs["enable_multiple"] = False

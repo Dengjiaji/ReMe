@@ -14,7 +14,7 @@ from ..enumeration.memory_type import MemoryType
 @C.register_op()
 class ReadMetaMemoryOp(BaseMemoryToolOp):
     """Operation for reading memory metadata from file storage."""
-
+    file_path: str = __file__
     def __init__(
         self,
         enable_tool_memory: bool = True,

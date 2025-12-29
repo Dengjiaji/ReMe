@@ -11,7 +11,7 @@ from .. import C
 @C.register_op()
 class UpdateIdentityMemoryOp(BaseMemoryToolOp):
     """Operation for updating identity memories using file-based storage."""
-
+    file_path: str = __file__
     def __init__(self, **kwargs):
         kwargs["enable_multiple"] = False
         super().__init__(**kwargs)

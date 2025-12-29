@@ -21,7 +21,7 @@ class ReadHistoryMemoryOp(BaseMemoryToolOp):
     This operation supports both single and multiple ID modes,
     controlled by the `enable_multiple` parameter inherited from BaseMemoryToolOp.
     """
-
+    file_path: str = __file__
     def build_input_schema(self) -> dict:
         """Build input schema for single history memory reading mode.
 

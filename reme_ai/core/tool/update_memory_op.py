@@ -19,7 +19,7 @@ class UpdateMemoryOp(BaseMemoryToolOp):
     controlled by the `enable_multiple` parameter inherited from BaseMemoryToolOp.
     Update is performed by deleting the old memory and inserting a new one.
     """
-
+    file_path: str = __file__
     def build_input_schema(self) -> dict:
         """Build input schema for single memory update mode.
 

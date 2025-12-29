@@ -9,6 +9,7 @@ from ...schema import Message, ToolCall
 
 @C.register_op()
 class ReMeRetrieveAgentV1Op(BaseMemoryAgentOp):
+    file_path: str = __file__
 
     def build_tool_call(self) -> ToolCall:
         return ToolCall(

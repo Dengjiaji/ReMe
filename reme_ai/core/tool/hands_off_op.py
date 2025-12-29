@@ -23,7 +23,7 @@ class HandsOffOp(BaseMemoryToolOp):
     This tool receives memory_type and memory_target parameters, then distributes
     the summarization tasks to the corresponding memory agents and executes them in parallel.
     """
-
+    file_path: str = __file__
     def build_input_schema(self) -> dict:
         """Build input schema for single memory task distribution.
 

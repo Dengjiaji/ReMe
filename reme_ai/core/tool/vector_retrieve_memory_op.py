@@ -24,7 +24,7 @@ class VectorRetrieveMemoryOp(BaseMemoryToolOp):
     When `add_memory_type_target` is False, memory_type and memory_target are not
     included in the tool call schema, and will be retrieved from context instead.
     """
-
+    file_path: str = __file__
     def __init__(
             self,
             enable_summary_memory: bool = False,

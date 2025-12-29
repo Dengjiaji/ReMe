@@ -15,7 +15,7 @@ from ..enumeration import MemoryType
 @C.register_op()
 class AddMetaMemoryOp(BaseMemoryToolOp):
     """Operation for adding memory metadata using file-based storage."""
-
+    file_path: str = __file__
     def build_input_schema(self) -> dict:
         """Build input schema for single meta memory addition.
 

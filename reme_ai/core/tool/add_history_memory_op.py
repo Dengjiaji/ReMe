@@ -19,7 +19,7 @@ class AddHistoryMemoryOp(BaseMemoryToolOp):
     This operation takes a list of messages, formats them using Message.format_message,
     and stores them as history memory in the vector store.
     """
-
+    file_path: str = __file__
     def __init__(self, **kwargs):
         kwargs["enable_multiple"] = True
         super().__init__(**kwargs)

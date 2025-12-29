@@ -17,7 +17,7 @@ class DeleteMemoryOp(BaseMemoryToolOp):
     This operation supports both single and multiple memory deletion modes,
     controlled by the `enable_multiple` parameter inherited from BaseMemoryToolOp.
     """
-
+    file_path: str = __file__
     def build_input_schema(self) -> dict:
         """Build input schema for single memory deletion mode.
 

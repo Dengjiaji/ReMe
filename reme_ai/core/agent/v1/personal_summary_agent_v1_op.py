@@ -10,6 +10,7 @@ from ...schema import Message, ToolCall
 @C.register_op()
 class PersonalSummaryAgentV1Op(BaseMemoryAgentOp):
     memory_type: MemoryType = MemoryType.PERSONAL
+    file_path: str = __file__
 
     def build_tool_call(self) -> ToolCall:
         return ToolCall(
