@@ -3,9 +3,14 @@
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/reme-ai/"><img src="https://img.shields.io/badge/python-3.10+-blue" alt="Python 版本"></a>
-  <a href="https://pypi.org/project/reme-ai/"><img src="https://img.shields.io/pypi/v/reme-ai.svg?logo=pypi" alt="PyPI 版本"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-black" alt="许可证"></a>
+  <a href="https://pypi.org/project/reme-ai/"><img src="https://img.shields.io/badge/python-3.10+-blue" alt="Python Version"></a>
+  <a href="https://pypi.org/project/reme-ai/"><img src="https://img.shields.io/pypi/v/reme-ai.svg?logo=pypi" alt="PyPI Version"></a>
+  <a href="https://pepy.tech/project/reme-ai/"><img src="https://img.shields.io/pypi/dm/reme-ai" alt="PyPI Downloads"></a>
+  <a href="https://github.com/agentscope-ai/ReMe"><img src="https://img.shields.io/github/commit-activity/m/agentscope-ai/ReMe?style=flat-square" alt="GitHub commit activity"></a>
+</p>
+
+<p align="center">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-black" alt="License"></a>
   <a href="./README.md"><img src="https://img.shields.io/badge/English-Click-yellow" alt="English"></a>
   <a href="./README_ZH.md"><img src="https://img.shields.io/badge/简体中文-点击查看-orange" alt="简体中文"></a>
   <a href="https://github.com/agentscope-ai/ReMe"><img src="https://img.shields.io/github/stars/agentscope-ai/ReMe?style=social" alt="GitHub Stars"></a>
@@ -724,17 +729,26 @@ if __name__ == "__main__":
 
 ### 🌍 [Appworld 实验](docs/cookbook/appworld/quickstart.md)
 
-我们在 Appworld 环境上使用 qwen3-8b 进行评测：
+我们在 Appworld 环境上使用 Qwen3-8B（非思考模式）进行评测：
 
-| 方法       | pass@1            | pass@2            | pass@4            |
-|-----------|-------------------|-------------------|-------------------|
-| 无 ReMe   | 0.083             | 0.140             | 0.228             |
-| 使用 ReMe | 0.109 **(+2.6%)** | 0.175 **(+3.5%)** | 0.281 **(+5.3%)** |
+| 方法       | Avg@4               | Pass@4              |
+|-----------|-------------------|-------------------|
+| 无 ReMe   |  0.1497              | 0.3285              |
+| 使用 ReMe  | 0.1706 **(+2.09%)** | 0.3631 **(+3.46%)** |
 
 Pass@K 衡量在生成 K 个候选中，至少一个成功完成任务（score=1）的概率。
 当前实验使用的是内部 AppWorld 环境，可能与对外版本存在轻微差异。
 
 关于如何复现实验的更多细节，见 [quickstart.md](docs/cookbook/appworld/quickstart.md)。
+
+### 🔧 [BFCL-V3 实验](docs/cookbook/bfcl/quickstart.md)
+
+我们在 BFCL-V3 multi-turn-base 任务（随机划分 50 train / 150 val）上，使用 Qwen3-8B（思考模式）进行评测：
+
+| 方法       | Avg@4            | Pass@4              |
+|------------|-----------------|---------------------|
+| 无 ReMe    | 0.4033              | 0.5955              |
+| 使用 ReMe  | 0.4450 **(+4.17%)** | 0.6577 **(+6.22%)** |
 
 ### 🧊 [Frozenlake 实验](docs/cookbook/frozenlake/quickstart.md)
 
@@ -750,15 +764,6 @@ Pass@K 衡量在生成 K 个候选中，至少一个成功完成任务（score=1
 | 使用 ReMe  | 0.72 **(+6.0%)** |
 
 更多复现实验细节见 [quickstart.md](docs/cookbook/frozenlake/quickstart.md)。
-
-### 🔧 [BFCL-V3 实验](docs/cookbook/bfcl/quickstart.md)
-
-我们在 BFCL-V3 multi-turn-base 任务（随机划分 50 train / 150 val）上，使用 qwen3-8b 进行评测：
-
-| 方法       | pass@1              | pass@2              | pass@4              |
-|------------|---------------------|---------------------|---------------------|
-| 无 ReMe    | 0.2472              | 0.2733              | 0.2922              |
-| 使用 ReMe  | 0.3061 **(+5.89%)** | 0.3500 **(+7.67%)** | 0.3888 **(+9.66%)** |
 
 ### 🛠️ [工具记忆基准](docs/tool_memory/tool_bench.md)
 

@@ -9,16 +9,13 @@ import hashlib
 import json
 from typing import Any
 
-from flowllm.core.schema import VectorNode
 from pydantic import BaseModel, Field, model_validator
 
+from .vector_node import VectorNode
 from ..enumeration import MemoryType
 
-# Length of the memory ID (first N characters of SHA-256 hash)
-MEMORY_ID_LENGTH: int = 16
 
-
-def _get_current_timestamp() -> str:
+def get_now_time() -> str:
     """Get current timestamp in YYYY-MM-DD HH:MM:SS format.
 
     Returns:
@@ -27,11 +24,14 @@ def _get_current_timestamp() -> str:
     return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+# Length of the memory ID (first N characters of SHA-256 hash)
+MEMORY_ID_LENGTH: int = 16
+
+
 class MemoryNode(BaseModel):
     """Memory node for storing memories in the ReMe system.
 
     Attributes:
-        workspace_id: Workspace identifier this memory belongs to.
         memory_id: Unique identifier, auto-generated from content hash.
         memory_type: Type of memory (e.g., SUMMARY, PERSONAL).
         memory_target: Target or topic this memory relates to.
@@ -45,17 +45,15 @@ class MemoryNode(BaseModel):
         metadata: Additional metadata for extensibility.
     """
 
-    workspace_id: str = Field(default="", description="Workspace identifier")
     memory_id: str = Field(default="", description="Unique memory identifier")
-
     memory_type: MemoryType = Field(default=..., description="Type of memory")
     memory_target: str = Field(default="", description="Target or topic of the memory")
     when_to_use: str = Field(default="", description="Condition description for vector retrieval")
     content: str = Field(default="", description="Actual memory content")
     ref_memory_id: str = Field(default="", description="Reference to related raw history memory ID")
 
-    time_created: str = Field(default_factory=_get_current_timestamp, description="Creation timestamp")
-    time_modified: str = Field(default_factory=_get_current_timestamp, description="Last modification timestamp")
+    time_created: str = Field(default_factory=get_now_time, description="Creation timestamp")
+    time_modified: str = Field(default_factory=get_now_time, description="Last modification timestamp")
     author: str = Field(default="", description="Author or source of the memory")
     score: float = Field(default=0, description="Relevance or importance score")
 
@@ -67,7 +65,7 @@ class MemoryNode(BaseModel):
         Returns:
             Self: Returns self for method chaining.
         """
-        self.time_modified = _get_current_timestamp()
+        self.time_modified = get_now_time()
         return self
 
     def _update_memory_id(self) -> "MemoryNode":
@@ -81,12 +79,12 @@ class MemoryNode(BaseModel):
         if not self.content:
             return self
 
-        hash_obj = hashlib.sha256(self.content.encode('utf-8'))
+        hash_obj = hashlib.sha256(self.content.encode("utf-8"))
         hex_dig = hash_obj.hexdigest()
         self.memory_id = hex_dig[:MEMORY_ID_LENGTH]
         return self
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def _update_after_init(self) -> "MemoryNode":
         """Post-initialization validator.
 
@@ -143,8 +141,7 @@ class MemoryNode(BaseModel):
             vector_content = self.content
 
         return VectorNode(
-            unique_id=self.memory_id,
-            workspace_id=self.workspace_id,
+            vector_id=self.memory_id,
             content=vector_content,
             metadata=metadata,
         )
@@ -156,8 +153,7 @@ class MemoryNode(BaseModel):
             str: Formatted string with when_to_use, content, and ref_memory_id.
         """
         parts: list[str] = [
-            f"memory_id={self.memory_id}"
-            f"modified_time={self.time_modified}"
+            f"memory_id={self.memory_id} modified_time={self.time_modified}",
         ]
 
         if self.when_to_use:
@@ -170,7 +166,7 @@ class MemoryNode(BaseModel):
             parts.append(f"metadata={json.dumps(self.metadata, ensure_ascii=False)}")
 
         if self.ref_memory_id:
-            parts.append(f"history_memory.ref_memory_id={self.ref_memory_id}")
+            parts.append(f"ref_memory_id={self.ref_memory_id}")
 
         return " ".join(parts)
 
@@ -199,7 +195,7 @@ class MemoryNode(BaseModel):
         except ValueError as e:
             raise ValueError(
                 f"Invalid memory_type '{memory_type_str}' in VectorNode metadata. "
-                f"Valid types are: {[t.value for t in MemoryType]}"
+                f"Valid types are: {[t.value for t in MemoryType]}",
             ) from e
 
         # Restore when_to_use and content based on metadata structure
@@ -213,8 +209,7 @@ class MemoryNode(BaseModel):
             content = node.content
 
         return cls(
-            workspace_id=node.workspace_id,
-            memory_id=node.unique_id,
+            memory_id=node.vector_id,
             memory_type=memory_type,
             memory_target=metadata.pop("memory_target", ""),
             when_to_use=when_to_use,
