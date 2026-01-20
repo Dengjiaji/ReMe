@@ -78,7 +78,7 @@ async def evaluation_for_update_memory(
     return result
 
 
-async def evaluation_for_question(
+async def evaluation_for_question1(
     question: str,
     reference_answer: str,
     key_memory_points: str,
@@ -92,14 +92,14 @@ async def evaluation_for_question(
     response: The answer produced by the memory system.
     """
 
-    prompt = _PROMPTS["EVALUATION_PROMPT_FOR_QUESTION"].format(
+    prompt = _PROMPTS["EVALUATION_PROMPT_FOR_QUESTION1"].format(
         question=question,
         reference_answer=reference_answer,
         key_memory_points=key_memory_points,
         response=response,
     )
 
-    result = await llm_request_for_json(prompt)
+    result = await llm_request_for_json(prompt,model_name="qwen3-max")
 
     return result
 
@@ -129,5 +129,31 @@ async def evaluation_for_question2(
     )
 
     result = await llm_request_for_json(prompt)
+
+    return result
+
+
+async def evaluation_for_question3(
+    question: str,
+    reference_answer: str,
+    key_memory_points: str,
+    response: str,
+):
+    """
+    Question-Answering Evaluation
+    question: The question string to be evaluated.
+    reference_answer: The reference (gold-standard) answer.
+    key_memory_points: The memory points used to derive the reference answer.
+    response: The answer produced by the memory system.
+    """
+
+    prompt = _PROMPTS["EVALUATION_PROMPT_FOR_QUESTION3"].format(
+        question=question,
+        reference_answer=reference_answer,
+        key_memory_points=key_memory_points,
+        response=response,
+    )
+
+    result = await llm_request_for_json(prompt, model_name="qwen3-max")
 
     return result

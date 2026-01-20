@@ -8,7 +8,7 @@ from ...core.schema import Message
 from ...core.utils import format_messages
 
 
-class ReMeRetrieverV2(BaseMemoryAgent):
+class ReMeRetrieverWk(BaseMemoryAgent):
 
     def __init__(self, meta_memories: list[dict] | None = None, **kwargs):
         super().__init__(**kwargs)
@@ -35,10 +35,15 @@ class ReMeRetrieverV2(BaseMemoryAgent):
             meta_memory_info=await self._read_meta_memories(),
             context=context,
         )
+        user_prompt = self.prompt_format(
+            prompt_name="user_message",
+            meta_memory_info=await self._read_meta_memories(),
+            context=context,
+        )
 
         messages = [
             Message(role=Role.SYSTEM, content=system_prompt),
-            Message(role=Role.USER, content=self.get_prompt("user_message")),
+            Message(role=Role.USER, content=user_prompt),
         ]
 
         return messages

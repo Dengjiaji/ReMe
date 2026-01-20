@@ -31,13 +31,13 @@ from eval_tools import (
     _PROMPTS,
     evaluation_for_memory_accuracy,
     evaluation_for_memory_integrity,
-    evaluation_for_question,
+    evaluation_for_question1,
     evaluation_for_update_memory,
 )
 from llms import llm_request
 from reme_ai.core.enumeration import MemoryType
 from reme_ai.core.schema import MemoryNode
-from reme_ai.reme import ReMe
+from reme_ai.reme_Wk import ReMe
 
 # Template for formatting memories (from shared YAML config)
 TEMPLATE_MEMOS = _PROMPTS["TEMPLATE_MEMOS"]
@@ -82,20 +82,20 @@ def compute_f1(precision: float, recall: float) -> float:
 async def add_memory_async(user_id: str, messages: list[dict]) -> tuple[list[MemoryNode], float]:
     """Add memory to ReMe system asynchronously."""
     start = time.time()
-    result = await reme.summary_v2(messages=messages, user_id=user_id)
+    result = await reme.summary_wk(messages=messages, user_id=user_id)
     duration_ms = (time.time() - start) * 1000
     return result, duration_ms
 
 
-async def search_memory_async(query: str, user_id: str, top_k: int = 20):
+async def search_memory_async(query: str, user_id: str, top_k: int = 10):
     """Search memory from ReMe system asynchronously."""
     start = time.time()
-    memories = await reme.retrieve_v2(query=query, user_id=user_id, top_k=top_k)
+    memories = await reme.retrieve_wk(query=query, user_id=user_id, top_k=top_k)
 
     # Format the context
-    context = TEMPLATE_MEMOS.format(user_id=user_id, memories=memories)
+    response = memories[0]
     duration_ms = (time.time() - start) * 1000
-    return context, memories, duration_ms
+    return response, memories, duration_ms
 
 
 async def process_user_stage1(
@@ -106,16 +106,13 @@ async def process_user_stage1(
     """Stage 1: Process user data through ReMe (summary + retrieve)."""
     user_name = extract_user_name(user_data["persona_info"])
     sessions = user_data["sessions"]
+    uuid = user_data["uuid"]
 
     tmp_dir = os.path.join(save_path, "tmp")
     os.makedirs(tmp_dir, exist_ok=True)
-    tmp_file = os.path.join(tmp_dir, f"{user_data['uuid']}.json")
 
-    new_user_data = {
-        "uuid": user_data["uuid"],
-        "user_name": user_name,
-        "sessions": [],
-    }
+    # We'll save each session as a separate file
+    saved_session_files = []
 
     for idx, session in enumerate(sessions):
         logger.info(f"Processing user {user_name}: session {idx}/{len(sessions)}")
@@ -140,7 +137,7 @@ async def process_user_stage1(
         # Process in batches
         result = []
         total_duration_ms = 0
-        batch_size = 20
+        batch_size = 10
 
         for i in range(0, len(formatted_dialogue), batch_size):
             batch = formatted_dialogue[i : i + batch_size]
@@ -149,7 +146,7 @@ async def process_user_stage1(
                 messages=batch,
             )
             if batch_result:
-                result.extend(batch_result)
+                result.extend(batch_result[0])
             total_duration_ms += duration_ms
 
         duration_ms = total_duration_ms
@@ -159,13 +156,25 @@ async def process_user_stage1(
         for memory_node in result:
             if isinstance(memory_node, MemoryNode) and memory_node.memory_type is not MemoryType.HISTORY:
                 memories.append(memory_node.content)
+        memories = list(set(memories))
 
         if session.get("is_generated_qa_session", False):
             new_session["add_dialogue_duration_ms"] = duration_ms
             new_session["is_generated_qa_session"] = True
             del new_session["dialogue"]
             del new_session["memory_points"]
-            new_user_data["sessions"].append(new_session)
+            # Save this session as a separate file
+            session_file = os.path.join(tmp_dir, f"conversation_{uuid}_session_{idx:03d}.json")
+            session_data = {
+                "uuid": uuid,
+                "user_name": user_name,
+                "session_idx": idx,
+                "session": new_session,
+            }
+            with open(session_file, "w", encoding="utf-8") as f:
+                json.dump(session_data, f, ensure_ascii=False, indent=2)
+            saved_session_files.append(session_file)
+            logger.info(f"✅ Saved user {user_name} session {idx} (generated_qa) to {session_file}")
             continue
 
         # Store extracted memories
@@ -173,47 +182,30 @@ async def process_user_stage1(
         new_session["add_dialogue_duration_ms"] = duration_ms
 
         # Search updated memories for memory points
-        for memory in new_session["memory_points"]:
-            if memory["is_update"] == "False" or not memory.get("original_memories"):
-                continue
-
-            _, memories_from_system, duration_ms = await search_memory_async(
-                query=memory["memory_content"],
-                user_id=user_name,
-                top_k=10,
-            )
-
-            memory["memories_from_system"] = memories_from_system
-
-        # Process questions
-        if "questions" not in session:
-            new_user_data["sessions"].append(new_session)
-            continue
+        # for memory in new_session["memory_points"]:
+        #     if memory["is_update"] == "False" or not memory.get("original_memories"):
+        #         continue
+        #     _, memories_from_system, duration_ms = await search_memory_async(
+        #         query=memory["memory_content"],
+        #         user_id=user_name,
+        #         top_k=10,
+        #     )
+        #     memory["memories_from_system"] = memories_from_system
 
         new_session["questions"] = []
 
-        for qa in session["questions"]:
-            context, _, duration_ms = await search_memory_async(
-                query=qa["question"],
-                user_id=user_name,
-                top_k=top_k_value,
-            )
+        if "questions" in session:
+            for qa in session["questions"]:
+                context, _, duration_ms = await search_memory_async(
+                    query=qa["question"],
+                    user_id=user_name,
+                    top_k=top_k_value,
+                )
 
-            new_qa = copy.deepcopy(qa)
-            new_qa["context"] = context
-            new_qa["search_duration_ms"] = duration_ms
-
-            prompt = PROMPT_MEMOS.format(
-                context=context,
-                question=qa["question"],
-            )
-
-            start_time = time.time()
-            response = await llm_request(prompt)
-            new_qa["system_response"] = response
-            new_qa["response_duration_ms"] = (time.time() - start_time) * 1000
-
-            new_session["questions"].append(new_qa)
+                new_qa = copy.deepcopy(qa)
+                new_qa["system_response"] = context
+                new_qa["search_duration_ms"] = duration_ms
+                new_session["questions"].append(new_qa)
 
         # ==================== Evaluation for this session ====================
         session_eval_results = {
@@ -223,7 +215,6 @@ async def process_user_stage1(
             "question_answering_records": [],
         }
 
-        uuid = user_data["uuid"]
         golden_memories = session["memory_points"]
         extract_memories = new_session["extracted_memories"]
         extract_memories_str = "\n".join(extract_memories)
@@ -231,7 +222,7 @@ async def process_user_stage1(
         # Evaluate Memory Integrity
         logger.info(f"Evaluating Memory Integrity for session {idx}...")
         for memory in golden_memories:
-            if memory["is_update"] == "True" and memory.get("memories_from_system", []):
+            if memory["is_update"] == "True":
                 # Skip update memories for integrity check
                 continue
 
@@ -287,15 +278,12 @@ async def process_user_stage1(
             if memory["is_update"] == "False" or not memory.get("original_memories"):
                 continue
 
-            if not memory.get("memories_from_system", []):
-                continue
-
             update_memory = copy.deepcopy(memory)
             update_memory["uuid"] = uuid
             update_memory["session_id"] = idx
 
             result = await evaluation_for_update_memory(
-                "\n".join(update_memory["memories_from_system"]),
+                extract_memories_str,
                 update_memory["memory_content"],
                 "\n".join(update_memory["original_memories"]),
             )
@@ -313,7 +301,7 @@ async def process_user_stage1(
                 new_qa["uuid"] = uuid
                 new_qa["session_id"] = idx
 
-                result = await evaluation_for_question(
+                result = await evaluation_for_question1(
                     qa["question"],
                     qa["answer"],
                     "\n".join([i["memory_content"] for i in qa["evidence"]]),
@@ -328,16 +316,22 @@ async def process_user_stage1(
         # Store evaluation results in session
         new_session["evaluation_results"] = session_eval_results
 
-        new_user_data["sessions"].append(new_session)
+        # Save each session as a separate file with clear naming
+        # Format: conversation_{conversation_index}_session_{session_index}.json
+        session_file = os.path.join(tmp_dir, f"conversation_{user_name}_session_{idx:03d}.json")
+        session_data = {
+            "uuid": uuid,
+            "user_name": user_name,
+            "session_idx": idx,
+            "session": new_session,
+        }
+        with open(session_file, "w", encoding="utf-8") as f:
+            json.dump(session_data, f, ensure_ascii=False, indent=2)
+        saved_session_files.append(session_file)
+        logger.info(f"✅ Saved user {user_name} session {idx} to {session_file}")
 
-        # Save results
-        with open(tmp_file, "w", encoding="utf-8") as f:
-            json.dump(new_user_data, f, ensure_ascii=False, indent=2)
-        session_size = len(new_user_data["sessions"])
-        logger.info(f"✅ Saved user {user_name} to {tmp_file} session_size={session_size}")
-
-    logger.info(f"✅ Saved user {user_name} to {tmp_file} all!")
-    return {"uuid": user_data["uuid"], "status": "ok", "path": tmp_file}
+    logger.info(f"✅ Saved user {user_name} all {len(saved_session_files)} sessions!")
+    return {"uuid": uuid, "status": "ok", "paths": saved_session_files}
 
 
 # ==================== Stage 2: Evaluation ====================
@@ -693,11 +687,14 @@ async def main_async(
         """Process a single user in Stage 1 with semaphore control."""
         async with semaphore_stage1:
             uuid = user_data['uuid']
-            tmp_file = os.path.join(tmp_dir, f"{uuid}.json")
+            # Check if any session files exist for this user (using new naming convention)
+            existing_files = [f for f in os.listdir(tmp_dir) if f.startswith(f"conversation_{uuid}_session_")]
+            expected_sessions = len(user_data.get("sessions", []))
             
-            if os.path.exists(tmp_file):
-                print(f"⚡ Skipping user {uuid} ({idx}/{total_users}) — cached result found.")
-                return {"uuid": uuid, "status": "cached", "path": tmp_file}
+            if existing_files and len(existing_files) >= expected_sessions:
+                print(f"⚡ Skipping user {uuid} ({idx}/{total_users}) — {len(existing_files)} cached session files found.")
+                paths = [os.path.join(tmp_dir, f) for f in sorted(existing_files)]
+                return {"uuid": uuid, "status": "cached", "paths": paths}
             
             print(f"[{idx}/{total_users}] Processing user {uuid}...")
             result = await process_user_stage1(user_data, top_k, save_path)
@@ -708,14 +705,29 @@ async def main_async(
     tasks = [process_single_user_stage1(idx, user_data) for idx, user_data in enumerate(user_data_list, 1)]
     await asyncio.gather(*tasks)
 
-    # Combine all results into final output
+    # Combine all session files into final output (grouped by user)
+    # Session files are named: conversation_{uuid}_session_{idx}.json
+    session_files = sorted([f for f in os.listdir(tmp_dir) if f.startswith("conversation_") and f.endswith(".json")])
+    
+    # Group session files by uuid
+    user_sessions = {}
+    for file in session_files:
+        file_path = os.path.join(tmp_dir, file)
+        with open(file_path, "r", encoding="utf-8") as f_in:
+            data = json.load(f_in)
+            uuid = data["uuid"]
+            if uuid not in user_sessions:
+                user_sessions[uuid] = {
+                    "uuid": uuid,
+                    "user_name": data["user_name"],
+                    "sessions": [],
+                }
+            user_sessions[uuid]["sessions"].append(data["session"])
+    
+    # Write combined user data to output file
     with open(output_file_stage1, "w", encoding="utf-8") as f_out:
-        for file in os.listdir(tmp_dir):
-            if file.endswith(".json"):
-                file_path = os.path.join(tmp_dir, file)
-                with open(file_path, "r", encoding="utf-8") as f_in:
-                    data = json.load(f_in)
-                    f_out.write(json.dumps(data, ensure_ascii=False) + "\n")
+        for uuid in user_sessions:
+            f_out.write(json.dumps(user_sessions[uuid], ensure_ascii=False) + "\n")
 
     elapsed_stage1 = time.time() - start_time
     print(f"\n✅ Stage 1 completed in {elapsed_stage1:.2f}s")
@@ -894,13 +906,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--data_path",
         type=str,
-        required=True,
+        # required=True,
+        default="/Users/zhouwk/PycharmProjects/MemAgent/dataset/halumem/HaluMem-Medium.jsonl",
         help="Path to HaluMem data file (e.g., HaluMem-medium.jsonl)",
     )
     parser.add_argument(
         "--top_k",
         type=int,
-        default=20,
+        default=10,
         help="Number of top memories to retrieve (default: 20)",
     )
     parser.add_argument(

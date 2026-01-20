@@ -9,28 +9,16 @@ from .core.llm import BaseLLM
 from .core.schema import Message
 from .core.utils import singleton
 from .core.vector_store import BaseVectorStore
-from .mem_agent.retriever import ReMeRetriever
-from .mem_agent.retriever_v2 import ReMeRetrieverV2
-from .mem_agent.summarizer import ReMeSummarizer, PersonalSummarizer
-from .mem_agent.summarizer_v2 import ReMeSummarizerV2, PersonalSummarizerV2
-from .mem_tool import (
-    HandsOffTool,
-    ReadHistoryMemory,
-    AddMemory,
-    AddSummaryMemory,
-    DeleteMemory,
-    UpdateMemory,
-    VectorRetrieveMemory,
-)
-from .mem_tool.v2 import (
-    AddMemoryDrafts,
-    ReadHistory,
-    RetrieveMemories,
-    RetrieveRecentAndSimilarMemories,
-    SummaryAndHandsOff,
-    UpdateMemories,
-)
 
+from .mem_agent.wk import ReMeSummarizerWk, PersonalSummarizerWk, ReMeRetrieverWk
+from .mem_tool.wk import (
+    AddMemory,
+    DeleteMemory,
+    ReadHistory,
+    SummaryAndHandsOff,
+    UpdateMemory,
+    VectorRetrieveMemory
+)
 
 @singleton
 class ReMe(Application):
@@ -90,124 +78,7 @@ class ReMe(Application):
                 message.name = assistant_id
         return messages
 
-    async def summary(
-        self,
-        messages: list[dict],
-        description: str = "",
-        user_id: str = "",
-        assistant_id: str = "",
-        **kwargs,
-    ):
-        """Summarizes messages and stores them as memory based on the specified memory mode."""
-
-        if user_id:
-            # halumem: user_id -> message.name
-            # locomo: add description
-            metadata_summary = {
-                "year": "The `year` information associated with the memory(Optional)",
-                "month": "The `month` information associated with the memory(Optional)",
-                "day": "The `day` information associated with the memory(Optional)",
-                # "hour": "The `hour` information associated with the memory(Optional)",
-                # "year": "The year when the memory content occurred(Optional)",
-                # "month": "The month when the memory content occurred(Optional)",
-                # "day": "The day when the memory content occurred(Optional)",
-                # "hour": "The hour when the memory content occurred(Optional)",
-            }
-            meta_memories = [
-                {
-                    "memory_type": "personal",
-                    "memory_target": user_id,
-                },
-            ]
-
-            messages = self._prepare_messages(messages, user_id, assistant_id)
-
-            personal_summarizer = PersonalSummarizer(
-                tools=[
-                    VectorRetrieveMemory(
-                        add_memory_type_target=False,
-                        metadata_desc=None,
-                        top_k=15,
-                    ),
-                    AddMemory(add_when_to_use=False, metadata_desc=metadata_summary),
-                    DeleteMemory(),
-                    UpdateMemory(add_when_to_use=False, metadata_desc=metadata_summary),
-                ],
-            )
-
-            reme_summarizer = ReMeSummarizer(
-                meta_memories=meta_memories,
-                enable_identity_memory=False,
-                tools=[
-                    # AddMetaMemory(),
-                    AddSummaryMemory(metadata_desc=metadata_summary),
-                    HandsOffTool(memory_agents=[personal_summarizer]),
-                ],
-            )
-
-            try:
-                await reme_summarizer.call(messages=messages, description=description, **kwargs)
-                return reme_summarizer.memory_nodes
-            except Exception as e:
-                print(f"Warning: reme_summarizer.call failed: {e}")
-                return []
-            
-
-        else:
-            raise NotImplementedError
-
-    async def retrieve(
-        self,
-        query: str = "",
-        messages: list[dict] | None = None,
-        description: str = "",
-        user_id: str = "",
-        assistant_id: str = "",
-        top_k: int = 20,
-        **kwargs,
-    ):
-        """Retrieves relevant memories based on the query and specified memory mode."""
-
-        if user_id:
-            messages = self._prepare_messages(messages, user_id, assistant_id)
-
-            metadata_retrieve = {
-                "year": "The year to filter memories(Optional)",
-                "month": "The month to filter memories(Optional)",
-                "day": "The day to filter memories(Optional)",
-                # "hour": "The hour to filter memories(Optional)",
-            }
-            meta_memories = [
-                {
-                    "memory_type": "personal",
-                    "memory_target": user_id,
-                },
-            ]
-
-            reme_retriever = ReMeRetriever(
-                meta_memories=meta_memories,
-                tools=[
-                    VectorRetrieveMemory(
-                        add_memory_type_target=True,
-                        metadata_desc=metadata_retrieve,
-                        top_k=top_k,
-                    ),
-                    ReadHistoryMemory(),
-                ],
-            )
-
-            try:
-                await reme_retriever.call(query=query, messages=messages, description=description, **kwargs)
-                return reme_retriever.output
-            except Exception as e:
-                print(f"Warning: reme_retriever.call failed: {e}")
-                return "error, not retrieved"
-            
-
-        else:
-            raise NotImplementedError
-
-    async def summary_v2(
+    async def summary_wk(
             self,
             messages: list[dict],
             description: str = "",
@@ -218,11 +89,7 @@ class ReMe(Application):
         """Summarizes messages using V2 workflow with simplified tools."""
 
         if user_id:
-            metadata_desc = {
-                "year": "The year when the message content occurred.",
-                "month": "The month when the message content occurred.",
-                "day": "The day when the message content occurred.",
-            }
+
             meta_memories = [
                 {
                     "memory_type": "personal",
@@ -232,25 +99,20 @@ class ReMe(Application):
 
             messages = self._prepare_messages(messages, user_id, assistant_id)
 
-            personal_summarizer_v2 = PersonalSummarizerV2(
+            personal_summarizer_v2 = PersonalSummarizerWk(
                 tools=[
-                    AddMemoryDrafts(enable_thinking_params=True, metadata_desc=metadata_desc),
-                    RetrieveRecentAndSimilarMemories(
-                        enable_thinking_params=True,
-                        metadata_desc=None,
-                        recent_top_k=20,
-                        similar_top_k=20,
-                    ),
-                    UpdateMemories(enable_thinking_params=True, metadata_desc=metadata_desc),
+                    AddMemory(),
+                    VectorRetrieveMemory(top_k=10),
+                    UpdateMemory(),
+                    DeleteMemory()
                 ],
             )
 
-            reme_summarizer_v2 = ReMeSummarizerV2(
+            reme_summarizer_v2 = ReMeSummarizerWk(
                 meta_memories=meta_memories,
                 tools=[
                     SummaryAndHandsOff(
-                        enable_thinking_params=True,
-                        metadata_desc=metadata_desc,
+                        enable_thinking_params=False,
                         memory_agents=[personal_summarizer_v2],
                     ),
                 ],
@@ -266,14 +128,15 @@ class ReMe(Application):
         else:
             raise NotImplementedError
 
-    async def retrieve_v2(
+
+    async def retrieve_wk(
             self,
             query: str = "",
             messages: list[dict] | None = None,
             description: str = "",
             user_id: str = "",
             assistant_id: str = "",
-            top_k: int = 20,
+            top_k: int = 10,
             **kwargs,
     ):
         """Retrieves relevant memories using V2 workflow with autonomous retrieval."""
@@ -281,11 +144,7 @@ class ReMe(Application):
         if user_id:
             messages = self._prepare_messages(messages, user_id, assistant_id)
 
-            metadata_retrieve = {
-                "year": "The year to filter memories.",
-                "month": "The month to filter memories.",
-                "day": "The day to filter memories.",
-            }
+
             meta_memories = [
                 {
                     "memory_type": "personal",
@@ -293,15 +152,14 @@ class ReMe(Application):
                 },
             ]
 
-            reme_retriever_v2 = ReMeRetrieverV2(
+            reme_retriever_v2 = ReMeRetrieverWk(
                 meta_memories=meta_memories,
                 tools=[
-                    RetrieveMemories(
-                        enable_thinking_params=True,
-                        metadata_desc=metadata_retrieve,
+                    VectorRetrieveMemory(
+                        enable_thinking_params=False,
                         top_k=top_k,
                     ),
-                    # ReadHistory(enable_thinking_params=True),
+                    ReadHistory(enable_thinking_params=False),
                 ],
             )
 

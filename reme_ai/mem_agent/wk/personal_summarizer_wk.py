@@ -45,10 +45,17 @@ class PersonalSummarizerWk(BaseMemoryAgent):
             memory_type=self.memory_type.value,
             memory_target=self.memory_target,
         )
+        user_prompt = self.prompt_format(
+            prompt_name="user_message",
+            context=self.description + "\n" + format_messages(self.get_messages()),
+            memory_type=self.memory_type.value,
+            memory_target=self.memory_target,
+        )
+
 
         messages = [
             Message(role=Role.SYSTEM, content=system_prompt),
-            Message(role=Role.USER, content=self.get_prompt("user_message")),
+            Message(role=Role.USER, content=user_prompt),
         ]
         return messages
 
